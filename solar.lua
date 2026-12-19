@@ -572,6 +572,19 @@ local function ensureGroundPlatform()
 	getgenv().AilmentPlatform = platform
 end
 
+local function clearGroundPlatforms()
+	local g = getgenv()
+	local held = g.AilmentPlatform
+	for _, child in ipairs(Workspace:GetChildren()) do
+		if child.Name == "CustomPlatform" then
+			child:Destroy()
+		end
+	end
+	if held and (not held.Parent or held.Name == "CustomPlatform") then
+		g.AilmentPlatform = nil
+	end
+end
+
 local function getOrCreateLocalPlatform()
 	local g = getgenv()
 	if g.AilmentPlatform and g.AilmentPlatform.Parent then
@@ -756,6 +769,7 @@ local function finishTask(ailment, goHome)
 	if goHome then
 		teleportHome()
 	end
+	clearGroundPlatforms()
 end
 
 local function handleBored()
@@ -1157,7 +1171,7 @@ local function returnHome()
 	task.wait(0.3)
 	teleportHome()
 	task.wait(0.3)
-	ensureGroundPlatform()
+	clearGroundPlatforms()
 end
 
 local function runLocationTask(taskName, location, pos, maxSeconds)
@@ -1250,7 +1264,7 @@ local function runMapOuting(position, ailment)
 	task.wait(0.3)
 	teleportHome()
 	task.wait(0.3)
-	ensureGroundPlatform()
+	clearGroundPlatforms()
 end
 
 local function handleCamping()
@@ -1707,6 +1721,7 @@ local function dispatchAilments(runId)
 		for _, task in ipairs(AILMENT_TASKS) do
 			if enabled(task.option) and has(task.ailment) then
 				runHandler(task.run)
+				clearGroundPlatforms()
 			end
 		end
 		task.wait(5)
@@ -1752,6 +1767,7 @@ local function setAutoFarmEnabled(enabled)
 	local g = getgenv()
 	enabled = enabled and true or false
 	if not enabled then
+		clearGroundPlatforms()
 		if not g.PetAutomationMasterSwitch then
 			g.AutoPlatformBuyAndRefresh = false
 			g.PetAilmentHandlerActive = false
@@ -1773,6 +1789,7 @@ local function setAutoFarmEnabled(enabled)
 	g.PetAutomationMasterSwitch = true
 	g.AutoPlatformBuyAndRefresh = true
 	g.PetAilmentHandlerActive = true
+	clearGroundPlatforms()
 	ensureCatchFloor()
 	g.SetupComplete = false
 	runSupervised("setup/watchdog", function() watchStuckPet(runId) end, runId)
