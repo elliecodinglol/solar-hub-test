@@ -545,66 +545,73 @@ local function liftPetOntoFloor(topY)
 	liftPartOntoFloor(petHrp, topY + 2.5)
 end
 
-local function ensureGroundPlatform()
-	local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-	local hrp = character:WaitForChild("HumanoidRootPart")
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	lowerFloorsUnder(hrp, humanoid)
-	local count = 0
-	for _, child in pairs(Workspace:GetChildren()) do
-		if child.Name == "CustomPlatform" then
-			count += 1
-		end
+local taskFloor
+local floorFollowToken = 0
+
+local function placeTaskFloor()
+	local character = LocalPlayer.Character
+	if not character then
+		return nil
 	end
-	if count >= 5 then
-		return
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not hrp then
+		return nil
 	end
 	local thickness = 1
 	local top = floorTopY(hrp, humanoid)
-	local platform = Instance.new("Part")
-	platform.Name = "CustomPlatform"
-	platform.Size = Vector3.new(2000, thickness, 2000)
-	platform.Anchored = true
-	platform.CanCollide = true
-	platform.CFrame = CFrame.new(hrp.Position.X, top - thickness / 2, hrp.Position.Z)
-	platform.BrickColor = BrickColor.new("Bright yellow")
-	platform.Parent = Workspace
-	getgenv().AilmentPlatform = platform
+	if not taskFloor or not taskFloor.Parent then
+		local platform = Instance.new("Part")
+		platform.Name = "TaskFloor"
+		platform.Size = Vector3.new(28, thickness, 28)
+		platform.Anchored = true
+		platform.CanCollide = true
+		platform.CanQuery = false
+		platform.Transparency = 1
+		platform.CastShadow = false
+		platform.Parent = Workspace
+		taskFloor = platform
+	end
+	taskFloor.CFrame = CFrame.new(hrp.Position.X, top - thickness / 2, hrp.Position.Z)
+	return taskFloor
+end
+
+local function followTaskFloor()
+	floorFollowToken += 1
+	local token = floorFollowToken
+	task.spawn(function()
+		while token == floorFollowToken do
+			placeTaskFloor()
+			task.wait(0.15)
+		end
+	end)
+end
+
+local function ensureGroundPlatform()
+	followTaskFloor()
 end
 
 local function clearGroundPlatforms()
+	floorFollowToken += 1
+	if taskFloor then
+		taskFloor:Destroy()
+		taskFloor = nil
+	end
 	local g = getgenv()
 	local held = g.AilmentPlatform
 	for _, child in ipairs(Workspace:GetChildren()) do
-		if child.Name == "CustomPlatform" then
+		if child.Name == "CustomPlatform" or child.Name == "TaskFloor" then
 			child:Destroy()
 		end
 	end
-	if held and (not held.Parent or held.Name == "CustomPlatform") then
+	if held and (not held.Parent or held.Name == "CustomPlatform" or held.Name == "TaskFloor") then
 		g.AilmentPlatform = nil
 	end
 end
 
 local function getOrCreateLocalPlatform()
-	local g = getgenv()
-	if g.AilmentPlatform and g.AilmentPlatform.Parent then
-		return g.AilmentPlatform
-	end
-	local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-	local hrp = character:WaitForChild("HumanoidRootPart")
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	local thickness = 1
-	local top = floorTopY(hrp, humanoid)
-	local platform = Instance.new("Part")
-	platform.Name = "AutoFarmPlatform"
-	platform.Size = Vector3.new(2000, thickness, 2000)
-	platform.Transparency = 1
-	platform.CanCollide = true
-	platform.Anchored = true
-	platform.CFrame = CFrame.new(hrp.Position.X, top - thickness / 2, hrp.Position.Z)
-	platform.Parent = Workspace
-	g.AilmentPlatform = platform
-	return platform
+	ensureGroundPlatform()
+	return taskFloor
 end
 
 local function createHighPlatform()
